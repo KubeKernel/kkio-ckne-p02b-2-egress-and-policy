@@ -60,7 +60,7 @@ iptables -t nat -D POSTROUTING -s 10.244.0.0/16 ! -d 10.244.0.0/16 -j MASQUERADE
 ## Task 2 – NetworkPolicy and iptables (Conceptual)
 
 Standard Kubernetes NetworkPolicy is enforced by the CNI plugin.
-With `kube-proxy` + `kindnet`, policies are translated to iptables `FORWARD` rules:
+An iptables-based CNI translates policies to iptables `FORWARD` rules; kindnet does not enforce NetworkPolicy, which is why lab04 installs Cilium.
 
 ```bash
 # Conceptual iptables NetworkPolicy model (kindnet does not enforce NetworkPolicy;
@@ -111,7 +111,7 @@ iptables -t nat -L KUBE-SERVICES -v -n | sort -k1 -rn | head -5
 | Rule / chain | Lab relevance |
 |--------------|--------------|
 | `POSTROUTING MASQUERADE` | lab01, lab03 egress concepts |
-| `FORWARD` rules | lab04 — NetworkPolicy enforcement (non-Cilium) |
+| `FORWARD` rules | lab04 — conceptual iptables NetworkPolicy model; Cilium enforces it with eBPF |
 
 ---
 
