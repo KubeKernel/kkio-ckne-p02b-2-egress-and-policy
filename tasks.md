@@ -5,7 +5,7 @@ The fake demo endpoints are not a working application. See
 visual recording and its application in
 Lab 02 Service NAT.
 
-**Covers prereqs for:** lab01-cni (egress SNAT), lab03-traffic (fixed egress IP), lab04-security (NetworkPolicy FORWARD enforcement)
+**Covers prereqs for:** lab01-cni (egress SNAT), lab03-traffic (fixed egress IP), lab04-security (NetworkPolicy enforcement with Cilium)
 
 This episode covers source NAT and MASQUERADE, NetworkPolicy rule ordering, and saving/restoring rules with counters.
 
@@ -31,8 +31,8 @@ docker run --rm -it --cap-add NET_ADMIN --cap-add NET_RAW \
 ```bash
 # SNAT rewrites the source address; MASQUERADE is dynamic SNAT to the outgoing interface IP;
 # conntrack remembers the mapping so replies reach the original connection.
-# Hairpin: a Pod connects to a Service whose chosen endpoint is that same Pod;
-# SNAT/MASQUERADE lets the reply return through the node.
+# Hairpin: a Pod connects to a Service whose chosen endpoint is that same Pod.
+# The client expects replies from the VIP; SNAT/MASQUERADE returns the reply through the node and conntrack reverses it to the VIP.
 # kube-proxy marks Service packets needing SNAT with bit 0x4000 (32-bit kernel packet mark),
 # for example hairpin Pod-to-Service traffic or NodePort traffic:
 # -A KUBE-POSTROUTING -m mark --mark 0x4000/0x4000 -j MASQUERADE
@@ -63,13 +63,16 @@ Standard Kubernetes NetworkPolicy is enforced by the CNI plugin.
 With `kube-proxy` + `kindnet`, policies are translated to iptables `FORWARD` rules:
 
 ```bash
-# Conceptual — default deny traffic to a Pod subnet
-# iptables -A FORWARD -d 10.244.2.0/24 -j DROP
-# iptables -I FORWARD -d 10.244.2.5/32 -s 10.244.1.0/24 -j ACCEPT
+# Conceptual iptables NetworkPolicy model (kindnet does not enforce NetworkPolicy;
+# lab04 installs Cilium). Default deny a Pod subnet, then insert ACCEPT above it:
+iptables -A FORWARD -d 10.244.2.0/24 -j DROP
+iptables -I FORWARD -d 10.244.2.5/32 -s 10.244.1.0/24 -j ACCEPT
+iptables -L FORWARD -n --line-numbers
+iptables -F FORWARD
 
-# Cilium replaces ALL of this with eBPF (extended Berkeley Packet Filter) and BPF maps
-# (much faster, no iptables chain traversal)
-# But you still need to read iptables for debugging and for kindnet-based labs (lab02)
+# -A appends, -I inserts at the top; first match wins, so ACCEPT must be above DROP.
+# Cilium uses eBPF programs (small in-kernel packet programs) and BPF maps
+# (in-kernel key/value tables) instead of iptables' linear rule walk.
 ```
 
 ---
@@ -79,14 +82,22 @@ With `kube-proxy` + `kindnet`, policies are translated to iptables `FORWARD` rul
 ## Task 3 – Saving and Restoring Rules
 
 ```bash
+# This fresh container has no P02b-1 Service chains; recreate a minimal demo first:
+iptables -t nat -N KUBE-SERVICES
+iptables -t nat -N KUBE-SVC-DEMO
+iptables -t nat -A KUBE-SERVICES -d 10.96.0.10/32 -p tcp --dport 80 -j KUBE-SVC-DEMO
+iptables -t nat -A KUBE-SVC-DEMO -p tcp -j DNAT --to-destination 10.244.1.5:8080
+iptables -t nat -A OUTPUT -j KUBE-SERVICES
+
 # Export all rules
 iptables-save > /tmp/rules.v4
 cat /tmp/rules.v4
 
-# Restore (e.g., after reboot)
+# Restore (e.g., after reboot; zeroes counters)
 iptables-restore < /tmp/rules.v4
+timeout 2 nc -zv 10.96.0.10 80 || true
 
-# Count hits on a rule (-v verbose shows packet/byte counters)
+# Count hits on a rule (-v verbose shows packet/byte counters; column 1 is pkts)
 iptables -t nat -L KUBE-SERVICES -v -n | sort -k1 -rn | head -5
 # In nat, high pkts = many new connections matched since reset (later packets use conntrack)
 ```
