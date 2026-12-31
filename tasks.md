@@ -35,16 +35,18 @@ docker run --rm -it --cap-add NET_ADMIN --cap-add NET_RAW \
 # SNAT rewrites the source address; MASQUERADE is dynamic SNAT to the outgoing interface IP;
 # conntrack remembers the mapping so replies reach the original connection.
 # Hairpin: a Pod connects to a Service whose chosen endpoint is that same Pod.
-# The client expects replies from the VIP; SNAT/MASQUERADE returns the reply through the node and conntrack reverses it to the VIP.
-# kube-proxy marks Service packets needing SNAT with bit 0x4000 (32-bit kernel packet mark),
+# The client expects replies from the Virtual IP (VIP); SNAT/MASQUERADE returns the reply
+# through the node and conntrack reverses it back to the Virtual IP.
+# kube-proxy marks Service packets needing SNAT with a bit in the 32-bit kernel packet mark,
 # for example hairpin Pod-to-Service traffic or NodePort traffic:
 # -A KUBE-POSTROUTING -m mark --mark 0x4000/0x4000 -j MASQUERADE
-# --mark VALUE/MASK matches (mark & MASK) == VALUE; here value and mask are both 0x4000,
-# so it matches when bit 0x4000 is set. Earlier rules set the bit with:
-# -j MARK --set-xmark 0x4000/0x4000
+# --mark VALUE/MASK matches (mark & MASK) == VALUE. Earlier kube-proxy rules set that bit;
+# if it is set, MASQUERADE rewrites the source.
 
 # Manual example of the CNI's Pod-to-internet egress rule (kindnet normally writes it;
 # this is not kube-proxy's marked Service rule):
+# Read a rule as match conditions -> target: -s = source CIDR, -d = destination CIDR,
+# -p = protocol, --dport = destination port, -j = target action.
 # ! negates the next match: ! -d 10.244.0.0/16 means destination NOT in the Pod CIDR.
 iptables -t nat -A POSTROUTING -s 10.244.0.0/16 ! -d 10.244.0.0/16 -j MASQUERADE
 # Packets from pods leaving the cluster get the node's IP as source
