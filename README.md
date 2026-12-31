@@ -2,6 +2,8 @@
 
 Hands-on lab files for the CKNE course.
 
+**Video:** https://youtu.be/EQHP4LClSmM
+
 Read and prove the Kubernetes node rules for egress NAT and NetworkPolicy in a
 disposable container: `MASQUERADE`, hairpin SNAT, `FORWARD` allow/deny policy,
 and rule ordering.
