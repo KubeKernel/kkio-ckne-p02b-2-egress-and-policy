@@ -18,6 +18,8 @@ This episode covers source NAT and MASQUERADE, NetworkPolicy rule ordering, and 
 docker run --rm -it --cap-add NET_ADMIN --cap-add NET_RAW \
   --name p02-netlab nicolaka/netshoot:latest bash
 # netshoot already ships iptables, iproute2 and netcat; no apt-get install is needed.
+# `nc -zv 10.96.0.10 80` tests the fake Service port: -z is zero-I/O mode (connect
+# only, no data) and -v is verbose; no endpoint answers, but the first SYN bumps counters.
 # The video runs the same image detached with `sleep infinity` and prefixes each command
 # with `docker exec p02-netlab`.
 ```
@@ -95,6 +97,7 @@ cat /tmp/rules.v4
 
 # Restore (e.g., after reboot; zeroes counters)
 iptables-restore < /tmp/rules.v4
+# -z = zero-I/O connect test (no data), -v = verbose.
 timeout 2 nc -zv 10.96.0.10 80 || true
 
 # Count hits on a rule (-v verbose shows packet/byte counters; column 1 is pkts)
