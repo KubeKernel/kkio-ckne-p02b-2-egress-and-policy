@@ -1,10 +1,10 @@
-# CKNE Prerequisite 02b-2 — Egress NAT, policy & persistence
+# CKNE Prerequisite 02b-2 — Egress NAT & NetworkPolicy
 
 Hands-on lab files for the CKNE course.
 
-Read and prove the Kubernetes node rules for egress NAT, network policy, and
-iptables persistence in a disposable container: `MASQUERADE`, hairpin SNAT,
-`FORWARD` allow/deny policy, and `iptables-save` / `iptables-restore`.
+Read and prove the Kubernetes node rules for egress NAT and NetworkPolicy in a
+disposable container: `MASQUERADE`, hairpin SNAT, `FORWARD` allow/deny policy,
+and rule ordering.
 
 ## What you will do
 
@@ -13,8 +13,7 @@ iptables persistence in a disposable container: `MASQUERADE`, hairpin SNAT,
 - Explain hairpin SNAT and how `--mark 0x4000/0x4000` matches the kube-proxy mark bit.
 - Read `!` as negation and verify why Pod egress appears with the node IP.
 - Translate a NetworkPolicy into `FORWARD` allow/deny rules and prove the verdicts.
-- Save rules with `iptables-save` and restore them with `iptables-restore`.
-- Recreate the `KUBE-SERVICES` → `KUBE-SVC-DEMO` DNAT path and inspect packet counters.
+- Read the iptables rule fields: `-s` source, `-d` destination, `-p` protocol, `--dport`, and `-j` target.
 
 ## Contents
 
@@ -37,13 +36,17 @@ docker run --rm -it --cap-add NET_ADMIN --cap-add NET_RAW \
 Then follow [`tasks.md`](tasks.md). Use a throwaway container: `MASQUERADE` and
 `FORWARD` rules can affect host traffic if applied outside the lab namespace.
 
+The fake Service endpoints are not real servers: the goal is to prove that the
+iptables rules run, not to receive an application response.
+
 ## Companion material
 
 The video, recordings, slides, narration scripts, and rendering configuration
 live outside this repository. This prerequisite builds on **CKNE Prerequisite
 02a — iptables Fundamentals** and **CKNE Prerequisite 02b-1 — Kubernetes
-Services & NodePort**, and continues with **CKNE Prerequisite 03 — DNS**.
+Services & NodePort**, and continues with **CKNE Prerequisite 02b-3 — iptables
+Persistence & Counters**.
 
 ## Trademarks
 
-Linux® is the registered trademark of Linus Torvalds in the U.S. and other countries. Kubernetes® and CKNE are trademarks or registered trademarks of The Linux Foundation. KubeKernel is not affiliated with, sponsored by, or endorsed by The Linux Foundation or the Cloud Native Computing Foundation.
+Linux® is the registered trademark of Linus Torvalds in the U.S. and other countries. Kubernetes® and CKNE are trademarks or registered trademarks of The Linux Foundation. KubeKernel is not affiliated with, sponsored, or endorsed by The Linux Foundation or the Cloud Native Computing Foundation.

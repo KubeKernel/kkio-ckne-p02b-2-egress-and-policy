@@ -1,4 +1,4 @@
-# Foundational Concepts and Tools Prerequisite 02b-2 – Egress NAT, policy & persistence
+# Foundational Concepts and Tools Prerequisite 02b-2 – Egress NAT & NetworkPolicy
 
 Builds on Prerequisite 02a – iptables fundamentals and Prerequisite 02b-1 – Kubernetes Services & NodePort.
 The fake demo endpoints are not a working application. See
@@ -7,7 +7,7 @@ Lab 02 Service NAT.
 
 **Covers prereqs for:** lab01-cni (egress SNAT), lab03-traffic (fixed egress IP), lab04-security (NetworkPolicy enforcement with Cilium)
 
-This episode covers source NAT and MASQUERADE, NetworkPolicy rule ordering, and saving/restoring rules with counters.
+This episode covers source NAT and MASQUERADE, hairpin SNAT, and NetworkPolicy rule ordering in `FORWARD`. Save/restore and counters continue in P02b-3.
 
 ---
 
@@ -105,34 +105,6 @@ iptables -F FORWARD
 
 ---
 
-## Task 3 – Saving and Restoring Rules
-
-```bash
-# This fresh container has no P02b-1 Service chains; recreate a minimal demo first:
-iptables -t nat -N KUBE-SERVICES
-iptables -t nat -N KUBE-SVC-DEMO
-iptables -t nat -A KUBE-SERVICES -d 10.96.0.10/32 -p tcp --dport 80 -j KUBE-SVC-DEMO
-iptables -t nat -A KUBE-SVC-DEMO -p tcp -j DNAT --to-destination 10.244.1.5:8080
-iptables -t nat -A OUTPUT -j KUBE-SERVICES
-
-# Export all rules
-iptables-save > /tmp/rules.v4
-cat /tmp/rules.v4
-
-# Restore (e.g., after reboot; zeroes counters)
-iptables-restore < /tmp/rules.v4
-# -z = zero-I/O connect test (no data), -v = verbose.
-timeout 2 nc -zv 10.96.0.10 80 || true
-
-# Count hits on a rule (-v verbose shows packet/byte counters; column 1 is pkts)
-iptables -t nat -L KUBE-SERVICES -v -n | sort -k1 -rn | head -5
-# In nat, high pkts = many new connections matched since reset (later packets use conntrack)
-```
-
----
-
----
-
 ## Summary: egress and policy mapping
 
 | Rule / chain | Lab relevance |
@@ -143,6 +115,8 @@ iptables -t nat -L KUBE-SERVICES -v -n | sort -k1 -rn | head -5
 ---
 
 ## Next
+
+Continue with Prerequisite 02b-3 – iptables Persistence & Counters.
 
 **Next:** Prerequisite 03 – DNS
 
