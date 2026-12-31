@@ -17,7 +17,8 @@ This episode covers source NAT and MASQUERADE, NetworkPolicy rule ordering, and 
 # Run as root or with CAP_NET_ADMIN — use docker-in-docker or a real VM
 docker run --rm -it --cap-add NET_ADMIN --cap-add NET_RAW \
   --name p02-netlab nicolaka/netshoot:latest bash
-# netshoot already ships iptables, iproute2 and netcat; no apt-get install is needed.
+# netshoot is a disposable Linux networking toolbox image with iptables, iproute2,
+# netcat, tcpdump and ping; here it stands in for a Kubernetes node network namespace.
 # `nc -zv 10.96.0.10 80` tests the fake Service port: -z is zero-I/O mode (connect
 # only, no data) and -v is verbose; no endpoint answers, but the first SYN bumps counters.
 # The video runs the same image detached with `sleep infinity` and prefixes each command
@@ -62,11 +63,31 @@ iptables -t nat -D POSTROUTING -s 10.244.0.0/16 ! -d 10.244.0.0/16 -j MASQUERADE
 ## Task 2 – NetworkPolicy and iptables (Conceptual)
 
 Standard Kubernetes NetworkPolicy is enforced by the CNI plugin.
-An iptables-based CNI translates policies to iptables `FORWARD` rules; kindnet does not enforce NetworkPolicy, which is why lab04 installs Cilium.
+An iptables-based CNI translates policies to iptables `FORWARD` rules; kindnet does not enforce NetworkPolicy, which is why lab04 installs Cilium and covers Cilium/Hubble debugging.
+
+Example NetworkPolicy simulated by the Task 2 rules below (`app=server` is our demo
+Pod `10.244.2.5`; allowed clients are in `10.244.1.0/24`):
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-client-to-server
+spec:
+  podSelector:
+    matchLabels:
+      app: server
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 10.244.1.0/24
+```
 
 ```bash
 # Conceptual iptables NetworkPolicy model (kindnet does not enforce NetworkPolicy;
-# lab04 installs Cilium). Default deny a Pod subnet, then insert ACCEPT above it:
+# lab04 installs Cilium and covers Cilium/Hubble debugging).
+# Default deny a Pod subnet, then insert ACCEPT above it:
 iptables -A FORWARD -d 10.244.2.0/24 -j DROP
 iptables -I FORWARD -d 10.244.2.5/32 -s 10.244.1.0/24 -j ACCEPT
 iptables -L FORWARD -n --line-numbers
@@ -75,6 +96,7 @@ iptables -F FORWARD
 # -A appends, -I inserts at the top; first match wins, so ACCEPT must be above DROP.
 # Cilium uses eBPF programs (small in-kernel packet programs) and BPF maps
 # (in-kernel key/value tables) instead of iptables' linear rule walk.
+# Lab 04 covers Cilium and Hubble debugging.
 ```
 
 ---
